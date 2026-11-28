@@ -13,6 +13,12 @@ public sealed class IntegrationTestCollection : ICollectionFixture<IntegrationTe
 
 public sealed class IntegrationTestFixture : IAsyncLifetime
 {
+    private readonly PostgreSqlContainer _caixaPostgres = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithDatabase("caixa_integration")
+        .WithUsername("verx")
+        .WithPassword("verx_integration_password")
+        .Build();
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("verx_integration")
         .WithUsername("verx")
@@ -27,7 +33,24 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
     public RabbitMqContainer RabbitMq => _rabbitMq;
 
     public async Task InitializeAsync() =>
-        await Task.WhenAll(_postgres.StartAsync(), _rabbitMq.StartAsync());
+        await Task.WhenAll(_caixaPostgres.StartAsync(), _postgres.StartAsync(), _rabbitMq.StartAsync());
+
+    public async Task<NpgsqlDataSource> CreateCashDataSourceAsync()
+    {
+        var schema = $"test_{Guid.NewGuid():N}";
+        await using var adminDataSource = NpgsqlDataSource.Create(_caixaPostgres.GetConnectionString());
+        await using (var connection = await adminDataSource.OpenConnectionAsync())
+        await using (var command = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"", connection))
+            await command.ExecuteNonQueryAsync();
+
+        var connectionString = new NpgsqlConnectionStringBuilder(_caixaPostgres.GetConnectionString())
+        {
+            SearchPath = schema
+        };
+        var dataSource = NpgsqlDataSource.Create(connectionString.ConnectionString);
+        await CashflowDatabase.InitializeCaixaAsync(dataSource);
+        return dataSource;
+    }
 
     public async Task<NpgsqlDataSource> CreateConsolidationDataSourceAsync()
     {
@@ -47,5 +70,8 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
     }
 
     public async Task DisposeAsync() =>
-        await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _rabbitMq.DisposeAsync().AsTask());
+        await Task.WhenAll(
+            _caixaPostgres.DisposeAsync().AsTask(),
+            _postgres.DisposeAsync().AsTask(),
+            _rabbitMq.DisposeAsync().AsTask());
 }

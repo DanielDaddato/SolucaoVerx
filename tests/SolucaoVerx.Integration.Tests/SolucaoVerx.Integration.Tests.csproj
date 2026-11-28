@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Caixa.Api\Caixa.Api.csproj" />
     <ProjectReference Include="..\..\src\Caixa.Infrastructure\Caixa.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Consolidado.Api\Consolidado.Api.csproj" />
     <ProjectReference Include="..\..\src\consolidado.Worker\consolidado.Worker.csproj" />

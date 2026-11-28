@@ -158,7 +158,7 @@ Os testes são separados por aplicação e espelham as camadas testadas:
 - `Caixa.Api.Tests`: `Controllers` e `Services`.
 - `Consolidado.Api.Tests`: `Controllers` e `Services`.
 - `Consolidado.Worker.Tests`: `Services`.
-- `SolucaoVerx.Integration.Tests`: persistência real no PostgreSQL e consumo de eventos no RabbitMQ.
+- `SolucaoVerx.Integration.Tests`: persistência real no PostgreSQL, consumo de eventos no RabbitMQ e teste de carga de 50 requisições/s.
 
 Os testes unitários usam repositórios falsos e não precisam iniciar serviços externos. Os testes de integração usam Testcontainers e exigem Docker para subir instâncias efêmeras de PostgreSQL e RabbitMQ.
 Os casos unitários seguem o estilo BDD `Given_When_Then`, com comentários `Dado / Quando / Então` para explicitar o cenário e o comportamento esperado.
@@ -174,6 +174,10 @@ dotnet test SolucaoVerx.sln --filter "Category!=Integration"
 
 # Apenas testes de integração: requer Docker.
 dotnet test SolucaoVerx.sln --filter "Category=Integration"
+
+# Carga: duas fases de 500 POSTs em 10 segundos (consumidor parado e recuperado).
+# Cada fase exige pelo menos 95% de respostas 201; requer Docker.
+dotnet test SolucaoVerx.sln --filter "LoadTest=true"
 ```
 
 Sem SDK local, execute os testes unitários na imagem .NET SDK:
