@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:8080
+@entryDate = 2026-11-26
+@entryId = c573bf64-9e83-4f12-a815-25281536dbf2
+
+### Health check
+GET {{baseUrl}}/health/ready
+
+### Registrar transação do POS (GUID gerado pela API)
+POST {{baseUrl}}/api/entries
+Content-Type: application/json
+
+{
+  "type": "Credit",
+  "amount": 125.50,
+  "entryDate": "{{entryDate}}",
+  "description": "Venda balcão"
+}
+
+### Consultar lançamento pelo GUID
+GET {{baseUrl}}/api/entries/{{entryId}}
+
+### Listar lançamentos da data
+GET {{baseUrl}}/api/entries?date={{entryDate}}

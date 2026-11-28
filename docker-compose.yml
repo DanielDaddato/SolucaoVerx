@@ -1,0 +1,116 @@
+services:
+  caixa-api:
+    build:
+      context: .
+      dockerfile: src/Caixa.Api/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__Cashflow: Host=caixa-postgres;Port=5432;Database=caixa;Username=${CAIXA_POSTGRES_USER:-verx};Password=${CAIXA_POSTGRES_PASSWORD:-verx_dev_password}
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: ${RABBITMQ_DEFAULT_USER:-verx}
+      RabbitMq__Password: ${RABBITMQ_DEFAULT_PASS:-verx_dev_password}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      caixa-postgres:
+        condition: service_healthy
+
+  consolidado-api:
+    build:
+      context: .
+      dockerfile: src/Consolidado.Api/Dockerfile
+    ports:
+      - "8081:8080"
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Cashflow: Host=consolidado-postgres;Port=5432;Database=consolidado;Username=${CONSOLIDADO_POSTGRES_USER:-verx};Password=${CONSOLIDADO_POSTGRES_PASSWORD:-verx_dev_password}
+    depends_on:
+      consolidado-postgres:
+        condition: service_healthy
+
+  consolidado-worker:
+    build:
+      context: .
+      dockerfile: src/consolidado.Worker/Dockerfile
+    environment:
+      ConnectionStrings__Cashflow: Host=consolidado-postgres;Port=5432;Database=consolidado;Username=${CONSOLIDADO_POSTGRES_USER:-verx};Password=${CONSOLIDADO_POSTGRES_PASSWORD:-verx_dev_password}
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: ${RABBITMQ_DEFAULT_USER:-verx}
+      RabbitMq__Password: ${RABBITMQ_DEFAULT_PASS:-verx_dev_password}
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      consolidado-postgres:
+        condition: service_healthy
+
+  caixa-web:
+    build:
+      context: .
+      dockerfile: src/Caixa.Web/Dockerfile
+    ports:
+      - "8082:8080"
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      ApiUrls__Cash: http://caixa-api:8080/
+      ApiUrls__Reports: http://consolidado-api:8080/
+    depends_on:
+      - caixa-api
+      - consolidado-api
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-verx}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-verx_dev_password}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  caixa-postgres:
+    image: postgres:17-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: caixa
+      POSTGRES_USER: ${CAIXA_POSTGRES_USER:-verx}
+      POSTGRES_PASSWORD: ${CAIXA_POSTGRES_PASSWORD:-verx_dev_password}
+    volumes:
+      - caixa_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  consolidado-postgres:
+    image: postgres:17-alpine
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: consolidado
+      POSTGRES_USER: ${CONSOLIDADO_POSTGRES_USER:-verx}
+      POSTGRES_PASSWORD: ${CONSOLIDADO_POSTGRES_PASSWORD:-verx_dev_password}
+    volumes:
+      - consolidado_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rabbitmq_data:
+  caixa_postgres_data:
+  consolidado_postgres_data:

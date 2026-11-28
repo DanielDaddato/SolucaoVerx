@@ -1,0 +1,449 @@
+@page "/"
+@inject CashflowApiClient Api
+
+<PageTitle>Visão geral | Fluxo</PageTitle>
+
+<main class="dashboard">
+    <header class="topbar">
+        <div class="breadcrumb"><span>Caixa</span><span class="breadcrumb-separator">/</span><strong>Visão geral</strong></div>
+        <div class="topbar-right">
+            <span class="today-label">@TodayLabel</span>
+            <span class="avatar" aria-label="Operador">CX</span>
+        </div>
+    </header>
+
+    <div class="page-content">
+        <section class="page-heading">
+            <div>
+                <span class="eyebrow">SEU RESUMO FINANCEIRO</span>
+                <h1>Visão geral</h1>
+                <p>Acompanhe as movimentações e mantenha tudo em ordem.</p>
+            </div>
+            <label class="date-filter">
+                <span class="date-filter-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17" /></svg>
+                </span>
+                <span class="sr-only">Data dos lançamentos</span>
+                <input type="date" @bind="selectedDate" @bind:after="RefreshEntriesAsync" />
+            </label>
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(successMessage))
+        {
+            <div class="notice notice-success" role="status">
+                <span class="notice-mark" aria-hidden="true">✓</span>
+                <span>@successMessage</span>
+                <button type="button" class="notice-close" aria-label="Fechar mensagem" @onclick="DismissSuccess">×</button>
+            </div>
+        }
+
+        <section class="summary-grid" aria-label="Resumo do dia">
+            <article class="summary-card">
+                <div class="summary-top">
+                    <span class="summary-label">Entradas</span>
+                    <span class="summary-icon summary-icon-credit" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M12 19V5m0 0L6.5 10.5M12 5l5.5 5.5" /></svg>
+                    </span>
+                </div>
+                <strong class="summary-value money-credit">@SummaryAmount(Credits)</strong>
+                <span class="summary-foot">@SummaryStatus</span>
+            </article>
+            <article class="summary-card">
+                <div class="summary-top">
+                    <span class="summary-label">Saídas</span>
+                    <span class="summary-icon summary-icon-debit" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14m0 0 5.5-5.5M12 19l-5.5-5.5" /></svg>
+                    </span>
+                </div>
+                <strong class="summary-value money-debit">@SummaryAmount(Debits)</strong>
+                <span class="summary-foot">Total de débitos registrados</span>
+            </article>
+            <article class="summary-card summary-card-balance">
+                <div class="summary-top">
+                    <span class="summary-label">Saldo do dia</span>
+                    <span class="summary-icon summary-icon-balance" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7.5" /><path d="M14.5 7.5H20V13" /></svg>
+                    </span>
+                </div>
+                <strong class="summary-value">@SummaryAmount(Balance)</strong>
+                <span class="summary-foot">Entradas menos saídas</span>
+            </article>
+        </section>
+
+        <section class="workspace-grid">
+            <article class="panel entry-panel" aria-labelledby="new-entry-heading">
+                <div class="panel-heading">
+                    <div>
+                        <span class="eyebrow">NOVA MOVIMENTAÇÃO</span>
+                        <h2 id="new-entry-heading">Adicionar lançamento</h2>
+                    </div>
+                    <span class="panel-heading-icon" aria-hidden="true">＋</span>
+                </div>
+                <p class="panel-description">Registre uma entrada ou saída no caixa.</p>
+
+                @if (!string.IsNullOrWhiteSpace(entryError))
+                {
+                    <div class="notice notice-error" role="alert">@entryError</div>
+                }
+
+                <EditForm Model="entryForm" OnValidSubmit="SaveEntryAsync">
+                    <DataAnnotationsValidator />
+                    <div class="field-group">
+                        <label class="field-label">Tipo de movimentação</label>
+                        <div class="type-picker" role="group" aria-label="Tipo de movimentação">
+                            <button type="button"
+                                    class="type-option @(entryForm.Type == CashEntryType.Credit ? "selected credit-selected" : "")"
+                                    aria-pressed="@(entryForm.Type == CashEntryType.Credit)"
+                                    @onclick="() => entryForm.Type = CashEntryType.Credit">
+                                <span class="type-option-icon">↗</span> Entrada
+                            </button>
+                            <button type="button"
+                                    class="type-option @(entryForm.Type == CashEntryType.Debit ? "selected debit-selected" : "")"
+                                    aria-pressed="@(entryForm.Type == CashEntryType.Debit)"
+                                    @onclick="() => entryForm.Type = CashEntryType.Debit">
+                                <span class="type-option-icon">↙</span> Saída
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field-group">
+                            <label class="field-label" for="entry-amount">Valor</label>
+                            <div class="amount-input">
+                                <span>R$</span>
+                                <InputNumber id="entry-amount" @bind-Value="entryForm.Amount" class="field-control" placeholder="0,00" />
+                            </div>
+                            <ValidationMessage For="@(() => entryForm.Amount)" />
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label" for="entry-date">Data</label>
+                            <InputDate id="entry-date" @bind-Value="entryForm.EntryDate" class="field-control" />
+                            <ValidationMessage For="@(() => entryForm.EntryDate)" />
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="entry-description">Descrição</label>
+                        <InputText id="entry-description"
+                                   @bind-Value="entryForm.Description"
+                                   class="field-control"
+                                   placeholder="Ex.: Venda balcão"
+                                   maxlength="250" />
+                        <ValidationMessage For="@(() => entryForm.Description)" />
+                    </div>
+
+                    <button class="button button-primary submit-button" type="submit" disabled="@isSaving">
+                        @if (isSaving)
+                        {
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span>Registrando...</span>
+                        }
+                        else
+                        {
+                            <span>Registrar lançamento</span>
+                            <span aria-hidden="true">→</span>
+                        }
+                    </button>
+                    <p class="immutable-hint"><span aria-hidden="true">⌑</span> Depois de registrado, o lançamento não pode ser alterado.</p>
+                </EditForm>
+            </article>
+
+            <article class="panel ledger-panel" id="lancamentos" aria-labelledby="ledger-heading">
+                <div class="panel-heading ledger-heading">
+                    <div>
+                        <span class="eyebrow">MOVIMENTAÇÃO DO DIA</span>
+                        <h2 id="ledger-heading">Lançamentos</h2>
+                    </div>
+                    <button type="button" class="button button-quiet" @onclick="RefreshEntriesAsync" disabled="@isLoadingEntries">
+                        <svg class="refresh-icon @(isLoadingEntries ? "spinning" : "")" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.5 9a7 7 0 0 1 11.6-2L20 12M4 12l2.9 5a7 7 0 0 0 11.6-2" /></svg>
+                        Atualizar
+                    </button>
+                </div>
+                <div class="ledger-date">
+                    <span class="status-dot"></span>
+                    @selectedDate.ToString("dd 'de' MMMM 'de' yyyy", BrazilianCulture)
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(entriesError))
+                {
+                    <div class="notice notice-error ledger-notice" role="alert">@entriesError</div>
+                }
+                else if (isLoadingEntries)
+                {
+                    <div class="loading-state"><span class="spinner spinner-dark"></span><span>Carregando lançamentos...</span></div>
+                }
+                else if (entries.Count == 0)
+                {
+                    <div class="empty-state">
+                        <span class="empty-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M5 4.5h14v15H5zM8 8h8M8 12h8M8 16h4" /></svg>
+                        </span>
+                        <strong>Nenhum lançamento por aqui</strong>
+                        <p>As movimentações desta data aparecerão nesta lista.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="entry-list">
+                        @foreach (var entry in entries)
+                        {
+                            <div class="entry-row" @key="entry.Id">
+                                <span class="entry-type-icon @(entry.Type == CashEntryType.Credit ? "entry-type-credit" : "entry-type-debit")" aria-hidden="true">
+                                    @(entry.Type == CashEntryType.Credit ? "↗" : "↙")
+                                </span>
+                                <div class="entry-main">
+                                    <strong>@entry.Description</strong>
+                                    <span>@(entry.Type == CashEntryType.Credit ? "Entrada" : "Saída") <span class="entry-dot">·</span> @entry.CreatedAt.ToLocalTime().ToString("HH:mm")</span>
+                                </div>
+                                <div class="entry-amount">
+                                    <strong class="@(entry.Type == CashEntryType.Credit ? "money-credit" : "money-debit")">
+                                        @(entry.Type == CashEntryType.Credit ? "+" : "−")@entry.Amount.ToString("C", BrazilianCulture)
+                                    </strong>
+                                    <span>ID @entry.Id.ToString("N")[..8]</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="ledger-footer">@entries.Count lançamento(s) no período selecionado</div>
+                }
+            </article>
+        </section>
+
+        <section class="panel reports-panel" id="relatorios" aria-labelledby="reports-heading">
+            <div class="reports-top">
+                <div>
+                    <span class="eyebrow">ACOMPANHAMENTO</span>
+                    <h2 id="reports-heading">Relatório consolidado</h2>
+                    <p class="panel-description">Resumo processado pelo serviço de consolidação.</p>
+                </div>
+                <EditForm Model="reportFilter" OnValidSubmit="SearchReportsAsync" class="report-filter">
+                    <div class="report-date-field">
+                        <label class="field-label" for="report-from">De</label>
+                        <InputDate id="report-from" @bind-Value="reportFilter.From" class="field-control" />
+                    </div>
+                    <div class="report-date-field">
+                        <label class="field-label" for="report-to">Até</label>
+                        <InputDate id="report-to" @bind-Value="reportFilter.To" class="field-control" />
+                    </div>
+                    <button type="submit" class="button button-secondary" disabled="@isLoadingReports">
+                        @if (isLoadingReports)
+                        {
+                            <span class="spinner spinner-dark" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <span>Consultar</span>
+                        }
+                    </button>
+                </EditForm>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(reportsError))
+            {
+                <div class="notice notice-error" role="alert">@reportsError</div>
+            }
+            else if (isLoadingReports)
+            {
+                <div class="loading-state"><span class="spinner spinner-dark"></span><span>Buscando consolidações...</span></div>
+            }
+            else if (reports.Count == 0)
+            {
+                <div class="report-empty">Nenhuma consolidação encontrada para este período. Lançamentos recentes podem levar alguns instantes para aparecer.</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Entradas</th>
+                                <th>Saídas</th>
+                                <th>Saldo</th>
+                                <th>Lançamentos</th>
+                                <th>Atualizado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var report in reports.OrderByDescending(report => report.Date))
+                            {
+                                <tr @key="report.Date">
+                                    <td><strong>@report.Date.ToString("dd/MM/yyyy", BrazilianCulture)</strong></td>
+                                    <td class="money-credit">@report.Credits.ToString("C", BrazilianCulture)</td>
+                                    <td class="money-debit">@report.Debits.ToString("C", BrazilianCulture)</td>
+                                    <td class="@(report.Balance < 0 ? "money-debit" : "money-credit")"><strong>@report.Balance.ToString("C", BrazilianCulture)</strong></td>
+                                    <td>@report.EntryCount</td>
+                                    <td class="updated-cell">@report.UpdatedAt.ToLocalTime().ToString("dd/MM HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="reports-footer">
+                <span><span class="status-dot"></span> Atualização assíncrona</span>
+                <span>Os valores podem levar alguns instantes para refletir novos lançamentos.</span>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <span>Fluxo <span class="footer-dot">·</span> Gestão de caixa</span>
+            <span>Seus dados, organizados com clareza.</span>
+        </footer>
+    </div>
+</main>
+
+@code {
+    private static readonly CultureInfo BrazilianCulture = CultureInfo.GetCultureInfo("pt-BR");
+
+    private readonly NewCashEntryForm entryForm = new();
+    private readonly ReportFilter reportFilter = CreateDefaultReportFilter();
+    private DateOnly selectedDate = DateOnly.FromDateTime(DateTime.Today);
+    private IReadOnlyList<CashEntryResponse> entries = [];
+    private IReadOnlyList<DailyReportResponse> reports = [];
+    private bool isSaving;
+    private bool isLoadingEntries;
+    private bool isLoadingReports;
+    private string? entryError;
+    private string? entriesError;
+    private string? reportsError;
+    private string? successMessage;
+
+    private string TodayLabel => DateTime.Now.ToString("dddd, dd 'de' MMMM", BrazilianCulture);
+    private string SummaryStatus => entriesError is not null
+        ? "Dados indisponíveis"
+        : isLoadingEntries
+            ? "Atualizando movimentações..."
+            : $"{entries.Count} lançamento(s) no dia";
+    private decimal Credits => entries.Where(entry => entry.Type == CashEntryType.Credit).Sum(entry => entry.Amount);
+    private decimal Debits => entries.Where(entry => entry.Type == CashEntryType.Debit).Sum(entry => entry.Amount);
+    private decimal Balance => Credits - Debits;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshEntriesAsync();
+        await SearchReportsAsync();
+    }
+
+    private async Task SaveEntryAsync()
+    {
+        isSaving = true;
+        entryError = null;
+        successMessage = null;
+
+        try
+        {
+            var request = new CreateCashEntryRequest(
+                entryForm.Type,
+                entryForm.Amount,
+                entryForm.EntryDate,
+                entryForm.Description.Trim());
+            var created = await Api.CreateEntryAsync(request);
+            selectedDate = created.EntryDate;
+            entryForm.Description = string.Empty;
+            entryForm.Amount = 0;
+            entryForm.EntryDate = created.EntryDate;
+            successMessage = $"Lançamento registrado com sucesso. GUID: {created.Id:D}";
+
+            await RefreshEntriesAsync();
+            await SearchReportsAsync();
+        }
+        catch (HttpRequestException exception)
+        {
+            entryError = $"Não foi possível registrar o lançamento: {exception.Message}";
+        }
+        catch (TaskCanceledException)
+        {
+            entryError = "A solicitação demorou demais. Verifique a conexão e tente novamente.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task RefreshEntriesAsync()
+    {
+        isLoadingEntries = true;
+        entriesError = null;
+
+        try
+        {
+            entries = [];
+            entries = await Api.GetEntriesByDateAsync(selectedDate);
+        }
+        catch (HttpRequestException exception)
+        {
+            entriesError = $"Não foi possível carregar os lançamentos: {exception.Message}";
+        }
+        catch (TaskCanceledException)
+        {
+            entriesError = "A consulta dos lançamentos demorou demais. Tente novamente.";
+        }
+        finally
+        {
+            isLoadingEntries = false;
+        }
+    }
+
+    private async Task SearchReportsAsync()
+    {
+        reportsError = null;
+        reports = [];
+        var days = reportFilter.To.DayNumber - reportFilter.From.DayNumber + 1;
+        if (days < 1)
+        {
+            reportsError = "A data inicial deve ser anterior ou igual à data final.";
+            return;
+        }
+
+        if (days > 31)
+        {
+            reportsError = "O período máximo para consulta é de 31 dias.";
+            return;
+        }
+
+        isLoadingReports = true;
+
+        try
+        {
+            reports = await Api.GetReportsAsync(reportFilter.From, reportFilter.To);
+        }
+        catch (HttpRequestException exception)
+        {
+            reportsError = $"Não foi possível carregar o relatório: {exception.Message}";
+        }
+        catch (TaskCanceledException)
+        {
+            reportsError = "A consulta do relatório demorou demais. Tente novamente.";
+        }
+        finally
+        {
+            isLoadingReports = false;
+        }
+    }
+
+    private void DismissSuccess() => successMessage = null;
+
+    private string SummaryAmount(decimal amount) =>
+        isLoadingEntries || entriesError is not null
+            ? "—"
+            : amount.ToString("C", BrazilianCulture);
+
+    private static ReportFilter CreateDefaultReportFilter()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return new ReportFilter
+        {
+            From = new DateOnly(today.Year, today.Month, 1),
+            To = today
+        };
+    }
+
+    private sealed class ReportFilter
+    {
+        public DateOnly From { get; set; }
+
+        public DateOnly To { get; set; }
+    }
+}

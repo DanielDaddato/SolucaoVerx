@@ -1,0 +1,11 @@
+@baseUrl = http://localhost:8081
+@reportDate = 2026-11-26
+
+### Health check
+GET {{baseUrl}}/health/ready
+
+### Relatório diário
+GET {{baseUrl}}/api/reports/daily/{{reportDate}}
+
+### Relatórios por período (máximo de 31 dias)
+GET {{baseUrl}}/api/reports/daily?from=2026-11-01&to={{reportDate}}
