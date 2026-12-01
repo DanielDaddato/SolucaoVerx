@@ -22,14 +22,16 @@ O produto precisa registrar débitos e créditos, calcular saldos diários e dis
 ## Justificativas
 
 - A fila isola o tempo de resposta do registro em relação à geração dos relatórios e absorve picos de eventos.
+- Executar em containers facilita a escalabilidade horizontal ajudando a prevenir problemas de pico de utilização
+- A estrutura em microsserviços facilita a inclusão de novas aplicações de dominios diferentes como um todo, mantendo a responsabilidade de cada aplicação autocontida.
 - A outbox resolve a inconsistência entre gravar no banco e publicar no broker sem exigir transação distribuída.
 - PostgreSQL oferece precisão decimal, constraints, transações e bloqueio `SKIP LOCKED` para publicar outbox com concorrência controlada.
 - Minimal APIs reduzem o boilerplate para os poucos recursos HTTP atuais; OpenAPI mantém o contrato visível.
 - Docker Compose fornece as mesmas dependências usadas por desenvolvimento e validação, sem exigir instalações locais de PostgreSQL/RabbitMQ.
-- Uma instância PostgreSQL compartilhada reduz custo operacional no início; separar bancos por serviço é uma evolução quando autonomia, escala ou segurança exigirem.
+- Separar bancos por serviço é uma evolução quando autonomia, escala ou segurança exigirem.
 
 ## Consequências e riscos
 
-- O consolidado é eventualmente consistente e pode atrasar em relação ao registro.
+- O consolidado é eventualmente consistente e pode atrasar em relação ao registro, podendo divergir do valor total de transações em alguns momentos.
 - Autenticação, TLS, segredos gerenciados, migrations versionadas, métricas e políticas de retenção ainda devem ser definidos para produção.
 - Metas quantitativas de disponibilidade, throughput e latência dependem de requisitos do negócio ainda não fornecidos.

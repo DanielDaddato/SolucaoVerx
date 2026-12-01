@@ -196,4 +196,5 @@ Os exemplos completos de requisições estão em [Caixa.Api.http](src/Caixa.Api/
 - [Arquitetura e responsabilidades](docs/arquitetura.md)
 - [Bancos de dados: MER e dicionário de dados](docs/banco-de-dados.md)
 - [Contratos das APIs e mensagens](docs/contratos.md)
+- [Estimativa de custos em cloud AWS](docs/custos-cloud-aws.md)
 - [ADR-001: arquitetura e tecnologias](docs/decisoes/ADR-001-arquitetura.md)
