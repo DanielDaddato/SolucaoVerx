@@ -1,7 +1,6 @@
 # ADR-001: Arquitetura e Tecnologias
 
 - Status: aceita para o MVP
-- Data: 2026-11-26
 
 ## Contexto
 
